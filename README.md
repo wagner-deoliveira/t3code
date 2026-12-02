@@ -31,6 +31,39 @@ T3 Code runs the coding agents on your machine and gives them one fast interface
 
 It works with Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent. If an agent is set up on your computer, T3 Code can control it.
 
+## What's different in this fork?
+
+This fork builds on [T3 Code](https://github.com/pingdotgg/t3code) and adds:
+
+- **Named agents for delegation:** Define reusable agents per project or in your T3 home, with their own instructions, provider, model, permissions, and workspace isolation. See [agent definitions](./docs/user/agent-definitions.md) and the [examples](./docs/user/examples/agents/).
+- **OpenCode agent selection:** Choose an OpenCode primary agent in model options, or bind **Composer: Cycle Agent** to switch agents. The fork also improves loading models discovered by OpenCode 2 plugins. See [OpenCode agents](./docs/user/providers-opencode.md#agents).
+- **JetBrains plugin for WebStorm:** The fork includes a plugin for WebStorm 2026.3 or later. It puts T3 Code in a tool window, shares a background server with the desktop app, and lets you send editor selections to a thread. See the [plugin setup guide](https://github.com/wagner-deoliveira/t3code/tree/main/apps/jetbrains).
+- **Fork releases for Windows:** The fork has an automated upstream sync and release workflow that builds an unsigned Windows installer with its own update feed. Download the first fork install from [this fork's releases](https://github.com/wagner-deoliveira/t3code/releases); subsequent updates use that feed.
+
+The installation links and commands elsewhere in this README install upstream T3 Code, not this fork.
+
+### Named agents in chat
+
+The fork also lets you choose a named agent in the web or desktop composer and talk to it directly. Selecting an agent applies its configured model and options.
+
+Choose an agent:
+
+![The agent menu listing Default, bb-8, and yoda](https://github.com/user-attachments/assets/ccb2d196-e11c-4021-98e6-d4969383a8ca)
+
+Start a conversation with its model:
+
+![The composer with yoda selected and its configured model](https://github.com/user-attachments/assets/c5250e11-85d7-4e43-a901-70082ea4853e)
+
+### WebStorm plugin
+
+Connect the plugin to a shared T3 Code server:
+
+![The WebStorm plugin toolbar with a Connect button](https://raw.githubusercontent.com/wagner-deoliveira/t3code/38330d7748d0832bef3b3eb71be693cccc6d6801/apps/jetbrains/screenshots/connect.png)
+
+Once connected, send an editor selection to the current thread:
+
+![The connected WebStorm plugin toolbar with Send selection](https://raw.githubusercontent.com/wagner-deoliveira/t3code/38330d7748d0832bef3b3eb71be693cccc6d6801/apps/jetbrains/screenshots/shared-server.png)
+
 ## What you get
 
 - **Your subscriptions.** T3 Code does not resell tokens. It drives the agents you are already signed in to.
