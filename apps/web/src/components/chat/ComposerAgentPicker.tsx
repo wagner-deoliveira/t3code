@@ -48,7 +48,7 @@ export function ComposerAgentPicker(props: {
     ).data?.agents ?? [];
   const selected = resolveComposerAgent(useComposerAgentPick(props.thread), props.threadAgent);
   if (!supported || (agents.length === 0 && selected === null)) return null;
-  const label = selected ?? gt("Default", { $context: "the usual chat, with no named agent" });
+  const label = selected ?? gt({ context: "the usual chat, with no named agent" })`Default`;
   return (
     <Menu>
       <MenuTrigger
@@ -56,7 +56,7 @@ export function ComposerAgentPicker(props: {
           <button
             type="button"
             data-composer-agent-trigger
-            aria-label={gt("Agent: {agent}", { agent: label })}
+            aria-label={gt`Agent: ${{ agent: label }}`}
             className="flex h-7 max-w-36 cursor-pointer items-center gap-1.5 rounded-md px-2 text-muted-foreground text-xs outline-none hover:bg-foreground/[0.09] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-foreground/[0.09] data-popup-open:text-foreground"
           />
         }
@@ -67,7 +67,7 @@ export function ComposerAgentPicker(props: {
       </MenuTrigger>
       <MenuPopup side="top" align="start" className="max-w-72" {...composerFloatingLayerProps}>
         <MenuRadioGroup
-          aria-label={gt("Agent")}
+          aria-label={gt`Agent`}
           value={selected ?? DEFAULT_VALUE}
           onValueChange={(next: string) => {
             if (next === (selected ?? DEFAULT_VALUE)) return;
@@ -83,8 +83,8 @@ export function ComposerAgentPicker(props: {
         >
           <AgentChoice
             value={DEFAULT_VALUE}
-            name={gt("Default", { $context: "the usual chat, with no named agent" })}
-            description={gt("The usual chat. Ask it to delegate when you want an agent.")}
+            name={gt({ context: "the usual chat, with no named agent" })`Default`}
+            description={gt`The usual chat. Ask it to delegate when you want an agent.`}
           />
           {agents.map((agent) => (
             <AgentChoice
@@ -98,7 +98,7 @@ export function ComposerAgentPicker(props: {
             <AgentChoice
               value={selected}
               name={selected}
-              description={gt("No longer defined. Messages go without its instructions.")}
+              description={gt`No longer defined. Messages go without its instructions.`}
             />
           ) : null}
         </MenuRadioGroup>

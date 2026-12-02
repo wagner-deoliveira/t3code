@@ -1562,3 +1562,34 @@ it.effect("reads later changes after a catalog read that never answered", () =>
     NodeAssert.deepEqual(seen.at(-1), live);
   }),
 );
+
+it.effect("publishes a catalog whose only change is a field that decides legacy models", () =>
+  Effect.gen(function* () {
+    let listed: OpenCode2Catalog = {
+      models: [{ ...model("gpt-6.2-astra"), family: "gpt-astra" }],
+      agents: [],
+    };
+    const read = Effect.sync(() => listed);
+    const events = yield* Queue.unbounded<{ readonly type: string }>();
+    const watch = yield* makeOpenCode2CatalogWatch();
+    const seen: Array<OpenCode2Catalog | undefined> = [];
+    yield* Stream.runForEach(watch.changes, (catalog) =>
+      Effect.sync(() => seen.push(catalog)),
+    ).pipe(Effect.forkScoped);
+    yield* watch.follow("server", Effect.succeed(Stream.fromQueue(events)), read);
+    yield* TestClock.adjust("1 second");
+    NodeAssert.deepEqual(seen.at(-1), listed);
+
+    for (const change of [
+      { family: "gpt-astra-general" },
+      { released: 1_794_873_600_000 },
+      { deprecated: true },
+      { price: "8/40" },
+    ]) {
+      listed = { models: [{ ...listed.models[0]!, ...change }], agents: [] };
+      yield* Queue.offer(events, { type: "model.updated" });
+      yield* TestClock.adjust("1 second");
+      NodeAssert.deepEqual(seen.at(-1), listed);
+    }
+  }),
+);

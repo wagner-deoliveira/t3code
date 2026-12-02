@@ -562,6 +562,10 @@ const catalogFingerprint = (catalog: OpenCode2Catalog) =>
         model.name,
         model.providerName,
         model.variants.map((variant) => variant.id).toSorted(),
+        model.family,
+        model.released,
+        model.deprecated,
+        model.price,
       ]),
     ),
     // Agents load as lazily as models on a fresh server, so they settle the same way.
