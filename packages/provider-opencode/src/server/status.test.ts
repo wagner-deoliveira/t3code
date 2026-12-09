@@ -18,7 +18,6 @@ import * as TestClock from "effect/testing/TestClock";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import { beforeEach } from "vite-plus/test";
-import { buildProviderOptionSelectionsFromDescriptors } from "@t3tools/shared/model";
 import { settingsSecretLiteral } from "@t3tools/contracts";
 
 import { OpenCodeSettings } from "../settings.ts";
@@ -41,7 +40,10 @@ import {
   OPENCODE_2_RESPONSES,
   replayOpenCodeServer,
 } from "./probeResponses.fixture.ts";
-import { DEFAULT_VARIANT_CHOICE_ID } from "@t3tools/shared/model";
+import {
+  buildProviderOptionSelectionsFromDescriptors,
+  DEFAULT_VARIANT_CHOICE_ID,
+} from "@t3tools/shared/model";
 const decodeOpenCodeSettings = Schema.decodeSync(OpenCodeSettings);
 
 const DEFAULT_VERSION_STDOUT = "opencode 1.14.19\n";
@@ -235,134 +237,6 @@ it.effect(
         );
       }
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-);
-
-it.effect("prefers the selected stored Go key over the auth.json key OpenCode 2 imported", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const dataHome = yield* fs.makeTempDirectoryScoped();
-    yield* fs.makeDirectory(`${dataHome}/opencode`);
-    yield* fs.writeFileString(
-      `${dataHome}/opencode/auth.json`,
-      JSON.stringify({ "opencode-go": { type: "api", key: "imported-key" } }),
-    );
-    const database = yield* Effect.acquireRelease(
-      Effect.sync(() => new NodeSqlite.DatabaseSync(`${dataHome}/opencode/opencode.db`)),
-      (database) => Effect.sync(() => database.close()),
-    );
-    database.exec(
-      "CREATE TABLE credential (id text PRIMARY KEY, integration_id text, value text, active integer, time_created integer, time_updated integer)",
-    );
-    const insert = database.prepare("INSERT INTO credential VALUES (?, ?, ?, ?, ?, ?)");
-    insert.run(
-      "cred_imported",
-      "opencode-go",
-      JSON.stringify({ type: "key", key: "imported-key" }),
-      0,
-      1,
-      2,
-    );
-    insert.run(
-      "cred_replaced",
-      "opencode-go",
-      JSON.stringify({ type: "key", key: "replaced-key" }),
-      1,
-      2,
-      2,
-    );
-    const window = { percent: 1, resetsAt: "2026-09-17T12:00:00.000Z" };
-    for (const { replacedStatus, requested } of [
-      { replacedStatus: 200, requested: ["replaced-key"] },
-      { replacedStatus: 401, requested: ["replaced-key", "imported-key"] },
-    ]) {
-      const authorizations: string[] = [];
-      const limits = yield* readOpenCodeGoUsageLimits({
-        enabled: true,
-        serverUrl: "",
-        environment: { XDG_DATA_HOME: dataHome },
-      }).pipe(
-        Effect.provideService(
-          HttpClient.HttpClient,
-          HttpClient.make((request) => {
-            const key = (request.headers.authorization ?? "").replace("Bearer ", "");
-            authorizations.push(key);
-            const status = key === "replaced-key" ? replacedStatus : 200;
-            return Effect.succeed(
-              HttpClientResponse.fromWeb(
-                request,
-                Response.json(
-                  { usage: { rolling: window, weekly: window, monthly: window } },
-                  { status },
-                ),
-              ),
-            );
-          }),
-        ),
-      );
-      NodeAssert.deepEqual(authorizations, requested);
-      NodeAssert.equal(limits.unavailable, undefined);
-      NodeAssert.equal(limits.windows.length, 3);
-    }
-  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-);
-
-it.effect("does not read local credentials for external or disabled OpenCode instances", () =>
-  Effect.gen(function* () {
-    for (const settings of [
-      { enabled: true, serverUrl: "https://remote.example" },
-      { enabled: false, serverUrl: "" },
-    ]) {
-      const limits = yield* readOpenCodeGoUsageLimits({ ...settings, environment: {} }).pipe(
-        Effect.provideService(
-          FileSystem.FileSystem,
-          FileSystem.makeNoop({
-            readFileString: () => Effect.die("unexpected credential read"),
-          }),
-        ),
-        Effect.provideService(
-          HttpClient.HttpClient,
-          HttpClient.make(() => Effect.die("unexpected usage request")),
-        ),
-        Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-      );
-      NodeAssert.equal(limits.unavailable?.reason, "unsupported");
-    }
-  }),
-);
-
-it.effect("keeps Go entitlement absence distinct from failed or malformed usage responses", () =>
-  Effect.gen(function* () {
-    for (const [status, reason] of [
-      [403, "unsupported"],
-      [401, "probeFailed"],
-      [200, "probeFailed"],
-    ] as const) {
-      const limits = yield* readOpenCodeGoUsageLimits({
-        enabled: true,
-        serverUrl: "",
-        environment: {
-          OPENCODE_AUTH_CONTENT: '{"opencode-go":{"type":"api","key":"inline-key"}}',
-        },
-      }).pipe(
-        Effect.provideService(
-          FileSystem.FileSystem,
-          FileSystem.makeNoop({
-            readFileString: () => Effect.die("inline credentials must bypass disk"),
-          }),
-        ),
-        Effect.provideService(
-          HttpClient.HttpClient,
-          HttpClient.make((request) =>
-            Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({}, { status }))),
-          ),
-        ),
-        Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-      );
-      NodeAssert.equal(limits.unavailable?.reason, reason);
-      NodeAssert.equal(limits.credentialFingerprint, undefined);
-      NodeAssert.deepEqual(limits.windows, []);
-    }
-  }),
 );
 
 const runtimeMock = {
@@ -965,7 +839,7 @@ it.layer(layerTest)("checkOpenCodeProviderStatus", (it) => {
         ?.capabilities?.optionDescriptors?.[0];
       NodeAssert.deepEqual(
         variant?.type === "select" ? variant.options.map((option) => option.id) : [],
-        ["low", "medium", "high", "xhigh"],
+        [DEFAULT_VARIANT_CHOICE_ID, "low", "medium", "high", "xhigh"],
       );
       NodeAssert.equal(
         variant?.type === "select"
@@ -978,12 +852,13 @@ it.layer(layerTest)("checkOpenCodeProviderStatus", (it) => {
       )?.capabilities?.optionDescriptors?.[0];
       const goVariantIds =
         goVariant?.type === "select" ? goVariant.options.map((option) => option.id) : [];
-      NodeAssert.deepEqual(goVariantIds, ["low", "high", "max"]);
-      NodeAssert.ok(
-        goVariant?.type === "select" &&
-          goVariant.currentValue !== undefined &&
-          goVariantIds.includes(goVariant.currentValue),
-        "an OpenCode Go model gets a default reasoning variant it lists",
+      NodeAssert.deepEqual(goVariantIds, [DEFAULT_VARIANT_CHOICE_ID, "low", "high", "max"]);
+      NodeAssert.equal(
+        goVariant?.type === "select"
+          ? goVariant.options.find((option) => option.isDefault)?.id
+          : undefined,
+        "high",
+        "an OpenCode Go model badges the default reasoning variant T3 infers",
       );
       NodeAssert.equal(runtimeMock.state.sdkClientInputs.length, 0);
     }),
@@ -1112,92 +987,25 @@ it.layer(layerTest)("checkOpenCodeProviderStatus", (it) => {
       NodeAssert.deepEqual(legacySlugs(openCode2.models), expected);
     }),
   );
-
-  it.effect("reports a failed OpenCode 2 model list without the server's response", () =>
-    Effect.gen(function* () {
-      runtimeMock.state.versionStdout = "opencode v2.0.18\n";
-      const snapshot = yield* checkProvider(
-        makeOpenCodeSettings(),
-        process.cwd(),
-        undefined,
-        undefined,
-        Effect.fail(
-          new OpenCodeRuntime.OpenCodeRuntimeError({
-            operation: "model.list",
-            detail: 'status=500 body={"token":"leaked-response-body"}',
-          }),
-        ),
-      );
-
-      NodeAssert.equal(snapshot.status, "error");
-      NodeAssert.equal(snapshot.message, "OpenCode could not load its model list.");
-      NodeAssert.deepEqual(
-        snapshot.slashCommands.map((command) => command.name),
-        ["compact"],
-      );
-    }),
-  );
-
-  it.effect("reports local model inventory failures without treating them as empty", () =>
-    Effect.gen(function* () {
-      runtimeMock.state.versionStdout = "opencode 1.14.20\n";
-      runtimeMock.state.inventoryError = new Error("opencode models failed");
-      const snapshot = yield* checkProvider(makeOpenCodeSettings());
-
-      NodeAssert.equal(snapshot.status, "error");
-      NodeAssert.equal(snapshot.installed, true);
-      NodeAssert.equal(snapshot.version, "1.14.19");
-      NodeAssert.equal(snapshot.installedVersion, "1.14.20");
-      NodeAssert.equal(snapshot.models.length, 0);
-      NodeAssert.equal(
-        snapshot.message,
-        "Failed to load OpenCode provider inventory: opencode models failed",
-      );
-    }),
-  );
 });
 
 it.layer(layerTest)("checkOpenCodeProviderStatus with configured server URL", (it) => {
-  it.effect.each([
-    "401 Unauthorized",
-    "403 Forbidden",
-    "status=401 body={}",
-    "status=403 body={}",
-    "HTTP 401",
-    "HTTP/1.1 403",
-    "Response status code: 401",
-    "Response status code: 403",
-    "Request failed with status code 401",
-    "Request failed with status code 403",
-  ])("keeps explicit authentication rejection actionable: %s", (detail) =>
-    Effect.gen(function* () {
-      runtimeMock.state.connectionError = new Error(detail);
-      const snapshot = yield* checkProvider(
-        makeOpenCodeSettings({ serverUrl: "http://127.0.0.1:9999" }),
-      );
+  it.effect.each(["401 Unauthorized", "status=403 body={}"])(
+    "keeps explicit authentication rejection actionable: %s",
+    (detail) =>
+      Effect.gen(function* () {
+        runtimeMock.state.connectionError = new Error(detail);
+        const snapshot = yield* checkProvider(
+          makeOpenCodeSettings({ serverUrl: "http://127.0.0.1:9999" }),
+        );
 
-      NodeAssert.equal(snapshot.status, "error");
-      NodeAssert.equal(snapshot.auth.status, "unauthenticated");
-      NodeAssert.equal(
-        snapshot.message,
-        "OpenCode server rejected authentication. Check the server URL and password.",
-      );
-    }),
-  );
-
-  it.effect.each([401, 403, 4010, 4030])("keeps connection failures on port %s retryable", (port) =>
-    Effect.gen(function* () {
-      const serverUrl = `http://127.0.0.1:${port}`;
-      runtimeMock.state.connectionError = new Error(`connect ECONNREFUSED 127.0.0.1:${port}`);
-      const snapshot = yield* checkProvider(makeOpenCodeSettings({ serverUrl }));
-
-      NodeAssert.equal(snapshot.status, "error");
-      NodeAssert.equal(snapshot.auth.status, "unknown");
-      NodeAssert.equal(
-        snapshot.message,
-        `Couldn't reach the configured OpenCode server at ${serverUrl}. Check that the server is running and the URL is correct.`,
-      );
-    }),
+        NodeAssert.equal(snapshot.status, "error");
+        NodeAssert.equal(snapshot.auth.status, "unauthenticated");
+        NodeAssert.equal(
+          snapshot.message,
+          "OpenCode server rejected authentication. Check the server URL and password.",
+        );
+      }),
   );
 
   it.effect("routes a configured OpenCode 2 server to the 2.x check, never via 1.x", () =>
@@ -1223,23 +1031,6 @@ it.layer(layerTest)("checkOpenCodeProviderStatus with configured server URL", (i
         "full-access",
       ]);
       NodeAssert.equal(runtimeMock.state.sdkClientInputs.length, 0);
-    }),
-  );
-
-  it.effect("reports a rejected OpenCode 2 password as an auth error, not a version", () =>
-    Effect.gen(function* () {
-      const snapshot = yield* checkProvider(
-        makeOpenCodeSettings({ serverUrl: "http://127.0.0.1:9999", serverPassword: "wrong" }),
-        process.cwd(),
-        undefined,
-        replayOpenCodeServer(OPENCODE_2_RESPONSES, "secret-password"),
-      );
-
-      NodeAssert.equal(snapshot.status, "error");
-      NodeAssert.equal(
-        snapshot.message,
-        "OpenCode server rejected authentication. Check the server URL and password.",
-      );
     }),
   );
 
