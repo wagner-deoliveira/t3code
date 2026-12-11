@@ -15,7 +15,8 @@ interface OpenDiffFilePrimaryActionInput {
   readonly filePath: string;
   readonly activeCwd: string | undefined;
   readonly repositoryRoot?: string | undefined;
-  readonly openInEditor: (targetPath: string) => void;
+  /** Opens a path as written: a diff names files, so `report.txt:12` is not a line link. */
+  readonly openInEditor: (targetPath: string, options: { readonly exactPath: true }) => void;
 }
 
 function normalizedRelativePathSegments(
@@ -117,7 +118,7 @@ export function openDiffFilePrimaryAction({
 
   const targetPath = activeCwd ? joinDiffFilePath(activeCwd, workspaceFilePath) : workspaceFilePath;
   if (threadRef && readJetBrainsFileBridge(threadRef.environmentId, targetPath)) {
-    openInEditor(targetPath);
+    openInEditor(targetPath, { exactPath: true });
     return;
   }
   if (threadRef) {
@@ -125,5 +126,5 @@ export function openDiffFilePrimaryAction({
     return;
   }
 
-  openInEditor(targetPath);
+  openInEditor(targetPath, { exactPath: true });
 }
