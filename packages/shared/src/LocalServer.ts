@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Detached processes and named pipes have no scoped spawner equivalent.
+// oxlint-disable effecttsgo/node-builtin-import -- Detached processes and named pipes have no scoped spawner equivalent.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";

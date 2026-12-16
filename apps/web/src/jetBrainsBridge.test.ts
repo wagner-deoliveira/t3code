@@ -1,10 +1,6 @@
-import type { EnvironmentId } from "@t3tools/contracts";
-import { expect, it, vi } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 
-const connection = vi.hoisted(() => ({ read: vi.fn() }));
-vi.mock("./state/session", () => ({ readPreparedConnection: connection.read }));
-
-import { readJetBrainsFileBridge, type JetBrainsBridge } from "./jetBrainsBridge";
+import { selectJetBrainsFileBridge, type JetBrainsBridge } from "./jetBrainsBridge";
 
 it("routes only this server's project files to the native bridge", () => {
   const bridge: JetBrainsBridge = {
@@ -12,34 +8,34 @@ it("routes only this server's project files to the native bridge", () => {
     projectPath: "C:/work/project",
     openFile: async () => {},
   };
-  vi.stubGlobal("window", {
-    t3JetBrains: bridge,
-    location: { origin: "http://localhost:6071" },
-  });
-  try {
-    connection.read.mockReturnValue({
-      httpBaseUrl: "http://localhost:6071",
-      target: { _tag: "PrimaryConnectionTarget" },
-    });
-    const environmentId = "primary" as EnvironmentId;
-    expect(readJetBrainsFileBridge(environmentId, "C:/work/project/src/example.ts:12:4")).toBe(
+  const primary = {
+    httpBaseUrl: "http://localhost:6071",
+    target: { _tag: "PrimaryConnectionTarget" },
+  } as never;
+  const select = (connection: unknown, targetPath: string) =>
+    selectJetBrainsFileBridge({
       bridge,
-    );
-    expect(readJetBrainsFileBridge(environmentId, "C:/work/project-other/example.ts")).toBeNull();
-    expect(readJetBrainsFileBridge(environmentId, "C:/work/project/../example.ts")).toBeNull();
-    connection.read.mockReturnValue({
-      httpBaseUrl: "https://remote.example",
-      target: { _tag: "PrimaryConnectionTarget" },
+      connection: connection as never,
+      origin: "http://localhost:6071",
+      targetPath,
     });
-    expect(readJetBrainsFileBridge(environmentId, "C:/work/project/src/example.ts")).toBeNull();
-    connection.read.mockReturnValue({
-      httpBaseUrl: "http://localhost:6071/relay/remote",
-      target: { _tag: "RelayConnectionTarget" },
-    });
-    expect(readJetBrainsFileBridge(environmentId, "C:/work/project/src/example.ts")).toBeNull();
-    connection.read.mockReturnValue(null);
-    expect(readJetBrainsFileBridge(environmentId, "C:/work/project/src/example.ts")).toBeNull();
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  expect(select(primary, "C:/work/project/src/example.ts:12:4")).toBe(bridge);
+  expect(select(primary, "C:/work/project-other/example.ts")).toBeNull();
+  expect(select(primary, "C:/work/project/../example.ts")).toBeNull();
+  expect(
+    select(
+      { httpBaseUrl: "https://remote.example", target: { _tag: "PrimaryConnectionTarget" } },
+      "C:/work/project/src/example.ts",
+    ),
+  ).toBeNull();
+  expect(
+    select(
+      {
+        httpBaseUrl: "http://localhost:6071/relay/remote",
+        target: { _tag: "RelayConnectionTarget" },
+      },
+      "C:/work/project/src/example.ts",
+    ),
+  ).toBeNull();
+  expect(select(null, "C:/work/project/src/example.ts")).toBeNull();
 });

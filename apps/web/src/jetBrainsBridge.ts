@@ -15,22 +15,35 @@ export interface JetBrainsClient {
   readonly addSelection: (selection: unknown) => void;
 }
 
-export function readJetBrainsFileBridge(
-  environmentId: EnvironmentId,
-  targetPath: string,
-): JetBrainsBridge | null {
-  const bridge = typeof window === "undefined" ? undefined : window.t3JetBrains;
+export function selectJetBrainsFileBridge(input: {
+  readonly bridge: JetBrainsBridge | undefined;
+  readonly connection: ReturnType<typeof readPreparedConnection>;
+  readonly origin: string;
+  readonly targetPath: string;
+}): JetBrainsBridge | null {
+  const { bridge, connection } = input;
   if (bridge?.protocolVersion !== 1) return null;
-  const connection = readPreparedConnection(environmentId);
   if (connection?.target._tag !== "PrimaryConnectionTarget") return null;
-  const origin = new URL(connection.httpBaseUrl).origin;
-  if (origin !== window.location.origin) return null;
+  if (new URL(connection.httpBaseUrl).origin !== input.origin) return null;
   const relativePath = workspaceRelativeFilePath(
-    splitFilePathPosition(targetPath).path,
+    splitFilePathPosition(input.targetPath).path,
     bridge.projectPath,
   );
   if (relativePath === null || relativePath === "." || relativePath.split(/[/\\]/).includes("..")) {
     return null;
   }
   return bridge;
+}
+
+export function readJetBrainsFileBridge(
+  environmentId: EnvironmentId,
+  targetPath: string,
+): JetBrainsBridge | null {
+  if (typeof window === "undefined") return null;
+  return selectJetBrainsFileBridge({
+    bridge: window.t3JetBrains,
+    connection: readPreparedConnection(environmentId),
+    origin: window.location.origin,
+    targetPath,
+  });
 }
