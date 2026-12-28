@@ -1,4 +1,5 @@
-import { DesktopBackendBootstrap, LocalServerConnection } from "@t3tools/contracts";
+import { DesktopBackendBootstrap } from "@t3tools/contracts/desktopBootstrap";
+import { LocalServerConnection } from "@t3tools/contracts/localServer";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as LocalServer from "@t3tools/shared/LocalServer";
 import * as Console from "effect/Console";
@@ -6,8 +7,10 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
-import { Argument, Command, Flag } from "effect/cli";
-import { FetchHttpClient } from "effect/http";
+import * as Argument from "effect/cli/Argument";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import { readBootstrapEnvelope } from "../bootstrap.ts";
 import { resolveBaseDir } from "../os-jank.ts";

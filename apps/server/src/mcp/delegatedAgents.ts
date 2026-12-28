@@ -1,13 +1,12 @@
+import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { ProviderOptionSelectionValue } from "@t3tools/contracts/model";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { startsWithProviderCommand } from "@t3tools/contracts/orchestrationV2";
 import {
-  ProviderInteractionMode,
-  ProviderOptionSelectionValue,
-  ProviderInstanceId,
-  RuntimeMode,
-  startsWithProviderCommand,
   type OrchestratorMcpDelegateTaskInput,
   type OrchestratorMcpTarget,
-  type ProjectAgent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestratorMcp";
+import { type ProjectAgent } from "@t3tools/contracts/project";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

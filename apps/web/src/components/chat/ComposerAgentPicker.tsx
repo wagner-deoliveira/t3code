@@ -1,4 +1,6 @@
-import type { EnvironmentId, ProjectAgent, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectAgent } from "@t3tools/contracts/project";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 import { BotIcon, ChevronUpIcon } from "lucide-react";
 

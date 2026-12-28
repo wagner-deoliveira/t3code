@@ -7,14 +7,15 @@ import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { LocalServerConnection, type DesktopBackendBootstrap } from "@t3tools/contracts";
+import { LocalServerConnection } from "@t3tools/contracts/localServer";
+import { type DesktopBackendBootstrap } from "@t3tools/contracts/desktopBootstrap";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 
 const SHARED_DESKTOP_SECRET_NAME = "shared-desktop-bootstrap";
 
