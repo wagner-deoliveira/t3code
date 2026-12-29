@@ -8,7 +8,9 @@ The desktop app and JetBrains plugin share one background server per T3 home, no
 `~/.t3`. Opening either starts or connects to it, and both show the same threads live.
 Closing either client leaves the server running. To stop it, run `t3 shared --stop`;
 add `--base-dir <directory>` if you use a custom T3 home. Stopping interrupts connected
-clients and running turns, so stop it before upgrading the runtime.
+clients and running turns. Installing an in-app desktop update restarts the shared server.
+Finish any active work first and reconnect the JetBrains plugin afterward. For a manual
+upgrade, stop the server yourself before replacing the runtime.
 
 This also works on Windows. The shared server does not start at sign-in; after a reboot,
 open either client to start it again, or install the service below. A WSL desktop backend uses its own Linux

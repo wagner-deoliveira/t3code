@@ -4,6 +4,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import * as Effect from "effect/Effect";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as LocalServer from "@t3tools/shared/LocalServer";
 import * as FileSystem from "effect/FileSystem";
 import * as PlatformError from "effect/PlatformError";
 import * as Layer from "effect/Layer";
@@ -38,6 +39,7 @@ export interface UpdatesHarnessOptions {
   readonly prepareInstall?: Effect.Effect<void, ElectronUpdater.ElectronUpdaterQuitAndInstallError>;
   readonly quitAndInstall?: Effect.Effect<void, ElectronUpdater.ElectronUpdaterQuitAndInstallError>;
   readonly stopBackend?: Effect.Effect<void>;
+  readonly sharedHome?: string;
   readonly startBackend?: Effect.Effect<void>;
   readonly backendDesiredRunning?: boolean;
   readonly backendInstances?: ReadonlyArray<DesktopBackendPool.DesktopBackendInstance>;
@@ -179,7 +181,31 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
       Effect.sync(() => {
         backendDesiredRunning = false;
       }).pipe(Effect.andThen(options.stopBackend ?? Effect.void)),
-    currentConfig: Effect.succeedNone,
+    currentConfig: options.sharedHome
+      ? Effect.succeedSome({
+          sharedConnection: true,
+          executablePath: "/electron",
+          entryPath: "/server/bin.mjs",
+          cwd: options.sharedHome,
+          args: [],
+          env: {},
+          extendEnv: true,
+          captureOutput: false,
+          bootstrapDelivery: "fd3",
+          httpBaseUrl: new URL("http://127.0.0.1:3773"),
+          preflightFailure: Option.none(),
+          bootstrap: {
+            mode: "desktop",
+            noBrowser: true,
+            port: 3773,
+            host: "127.0.0.1",
+            t3Home: options.sharedHome,
+            desktopBootstrapToken: "test",
+            tailscaleServeEnabled: false,
+            tailscaleServePort: 443,
+          },
+        })
+      : Effect.succeedNone,
     snapshot: Effect.sync(() => ({
       desiredRunning: backendDesiredRunning,
       ready: false,
@@ -346,6 +372,14 @@ export function makeHarness(options: UpdatesHarnessOptions = {}) {
       Layer.mock(ChildProcessSpawner.ChildProcessSpawner, {
         exitCode: () =>
           Effect.succeed(ChildProcessSpawner.ExitCode(options.dpkgSearchFinds ? 0 : 1)),
+      }),
+    ),
+    Layer.provide(
+      Layer.mock(LocalServer.LocalServer, {
+        stop: (home) =>
+          Effect.sync(() => {
+            installSteps.push(`stopShared:${home}`);
+          }),
       }),
     ),
     Layer.provide(Layer.succeed(HostProcess.UserId, 1000)),

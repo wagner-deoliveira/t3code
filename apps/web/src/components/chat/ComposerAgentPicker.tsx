@@ -39,20 +39,24 @@ export function ComposerAgentPicker(props: {
   const gt = useGT();
   const supported =
     useServerConfigs().get(props.environmentId)?.environment.capabilities.namedAgentChat === true;
-  const agents =
-    useEnvironmentQuery(
-      supported
-        ? projectEnvironment.listAgents({
-            environmentId: props.environmentId,
-            input: props.cwd === null ? {} : { cwd: props.cwd },
-          })
-        : null,
-    ).data?.agents ?? [];
+  const agentsQuery = useEnvironmentQuery(
+    supported
+      ? projectEnvironment.listAgents({
+          environmentId: props.environmentId,
+          input: props.cwd === null ? {} : { cwd: props.cwd },
+        })
+      : null,
+  );
+  const agents = agentsQuery.data?.agents ?? [];
   const selected = resolveComposerAgent(useComposerAgentPick(props.thread), props.threadAgent);
-  if (!supported || (agents.length === 0 && selected === null)) return null;
+  if (!supported) return null;
   const label = selected ?? gt({ context: "the usual chat, with no named agent" })`Default`;
   return (
-    <Menu>
+    <Menu
+      onOpenChange={(open) => {
+        if (open) agentsQuery.refresh();
+      }}
+    >
       <MenuTrigger
         render={
           <button
@@ -104,6 +108,11 @@ export function ComposerAgentPicker(props: {
             />
           ) : null}
         </MenuRadioGroup>
+        {agentsQuery.data?.agents.length === 0 ? (
+          <p className="max-w-64 px-2 py-1.5 text-muted-foreground text-xs">
+            {gt`To add an agent, put a Markdown file in ${{ folder: "~/.t3/agents" }}.`}
+          </p>
+        ) : null}
       </MenuPopup>
     </Menu>
   );

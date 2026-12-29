@@ -117,6 +117,13 @@ Install Xcode Command Line Tools (`xcode-select --install`) and Rust. For cross-
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
 ```
 
+Run `vp run dist:desktop:dmg` to build for the current Mac. To build both DMGs on Apple silicon, install Rosetta so the packager can run Intel Electron. The second command reuses the first build's JavaScript bundles.
+
+```sh
+vp run dist:desktop:dmg:arm64
+vp run dist:desktop:dmg:x64 --skip-build
+```
+
 ### Windows installer prerequisites
 
 Install Rust, Python 3, and Visual Studio Build Tools (**Desktop development with C++**, Windows SDK, MSVC build tools, Spectre-mitigated libraries), then add the Rust target:

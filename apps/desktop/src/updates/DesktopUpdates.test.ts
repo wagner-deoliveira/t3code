@@ -803,6 +803,7 @@ describe("DesktopUpdates", () => {
         const stopped = yield* Deferred.make<void>();
         const staged = yield* Deferred.make<void>();
         const harness = makeHarness({
+          sharedHome: "/isolated/shared-home",
           stopBackend: Deferred.succeed(stopping, undefined).pipe(
             Effect.andThen(Deferred.await(stopped)),
           ),
@@ -840,7 +841,11 @@ describe("DesktopUpdates", () => {
               assert.equal((yield* updates.getState).errorContext, "install");
               assert.isUndefined(harness.updateInProgressMarker());
             } else {
-              assert.equal(harness.quitAndInstalls(), 1);
+              assert.deepEqual(harness.installSteps, [
+                "closeSshTunnels",
+                "stopShared:/isolated/shared-home",
+                "quitAndInstall",
+              ]);
             }
           }),
         ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));

@@ -101,7 +101,10 @@ fi
 
 # Find the newest clean commit on upstream's first-parent line. Once a commit conflicts,
 # later ones nearly always do too, so a binary search finds the boundary.
-mapfile -t candidates < <(git rev-list --first-parent --reverse "HEAD..$target")
+candidates=()
+while IFS= read -r commit; do
+  candidates+=("$commit")
+done < <(git rev-list --first-parent --reverse "HEAD..$target")
 lo=-1
 hi=$((${#candidates[@]} - 1))
 while [ $((hi - lo)) -gt 1 ]; do

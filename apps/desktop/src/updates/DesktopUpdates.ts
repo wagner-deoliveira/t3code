@@ -11,6 +11,7 @@ import {
   type DesktopUpdateCheckResult,
   type DesktopUpdateState,
 } from "@t3tools/contracts/ipc";
+import * as LocalServer from "@t3tools/shared/LocalServer";
 import { errorTag } from "@t3tools/shared/observability";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -465,6 +466,7 @@ function isArm64HostRunningIntelBuild(runtimeInfo: DesktopRuntimeInfo): boolean 
 export const make = Effect.gen(function* () {
   const config = yield* DesktopConfig.DesktopConfig;
   const pool = yield* DesktopBackendPool.DesktopBackendPool;
+  const localServer = yield* LocalServer.LocalServer;
   const sshEnvironment = yield* DesktopSshEnvironment.DesktopSshEnvironment;
   const desktopState = yield* DesktopState.DesktopState;
   const electronUpdater = yield* ElectronUpdater.ElectronUpdater;
@@ -1219,6 +1221,19 @@ export const make = Effect.gen(function* () {
             ],
             { concurrency: "unbounded" },
           ).pipe(
+            // Stopping a shared instance only disconnects it. Once the update is verified,
+            // retire the old server so the relaunched app starts its bundled version.
+            Effect.tap(([result]) =>
+              Effect.gen(function* () {
+                if (Exit.isFailure(result) || Option.isSome(preparation.error)) return;
+                for (const instance of runningInstances) {
+                  const config = yield* instance.currentConfig;
+                  if (Option.isSome(config) && config.value.sharedConnection) {
+                    yield* localServer.stop(config.value.bootstrap.t3Home ?? environment.baseDir);
+                  }
+                }
+              }),
+            ),
             Effect.ensuring(
               Effect.sync(() => {
                 preparingInstall = undefined;
@@ -1238,6 +1253,10 @@ export const make = Effect.gen(function* () {
           return { accepted: true, completed: false, failed: false };
         }).pipe(
           Effect.catchTags({
+            LocalServerError: (error) =>
+              handleUpdaterError(error).pipe(
+                Effect.as({ accepted: true, completed: false, failed: true }),
+              ),
             ElectronUpdaterQuitAndInstallError: Effect.fn("desktop.updates.handleInstallFailure")(
               function* (error) {
                 const cause = describeUpdateErrorCause(error.cause);
