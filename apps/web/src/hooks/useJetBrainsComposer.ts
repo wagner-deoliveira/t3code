@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent } from "react";
 import { type ComposerThreadTarget, useComposerDraftStore } from "../composerDraftStore";
 import { readJetBrainsFileBridge, type JetBrainsClient } from "../jetBrainsBridge";
 import { appendJetBrainsSelection, JetBrainsSelection } from "../jetBrainsContext";
-import { dispatchSnapShotComposerFocus } from "../lib/desktopSnapShot";
+import { focusSnapShotComposer } from "../lib/desktopSnapShot";
 
 const decodeJetBrainsSelection = Schema.decodeUnknownSync(JetBrainsSelection);
 
@@ -33,7 +33,7 @@ export function useJetBrainsComposer({
       workspaceRoot,
     );
     store.setPrompt(target, prompt);
-    dispatchSnapShotComposerFocus();
+    focusSnapShotComposer(target);
   });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- connects the native IDE bridge to the currently mounted composer and releases it on navigation
